@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ロカトール</title>
+<meta name="description" content="13世紀のシロンスクで森を切りひらき、村を町へ育てる街づくりゲーム。ブラウザで無料で遊べる開発中の試作版です。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Tokumin:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<canvas id="c" tabindex="0" aria-label="開拓地の地図。矢印キーで移動、プラスとマイナスで拡大縮小"></canvas>
+<header id="top">
+  <div id="date"><b id="sea"></b><span id="dt"></span><i id="yr"><i></i></i></div>
+  <div id="res"></div>
+  <div id="spd" role="group" aria-label="時間の速さ"></div>
+  <button id="sndb" type="button" data-a="snd" aria-label="音の設定" aria-expanded="false"></button>
+</header>
+<aside id="side">
+  <nav id="tabs"></nav>
+  <div id="pane"></div>
+</aside>
+<div id="left"><section id="guide" aria-label="案内" hidden></section><div id="toast" aria-live="polite"></div></div>
+<section id="sndp" hidden aria-label="音の設定"></section>
+<div id="hint"></div>
+<section id="sel" hidden></section>
+<footer id="bar"></footer>
+<div id="modal"></div>
+<script src="sim.js"></script><script src="art.js"></script><script src="snd.js"></script><script src="mus.js"></script><script src="app.js"></script>
+<script data-goatcounter="https://simatorigassenn.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地図の端</title>
+<meta name="description" content="自作ブラウザゲームの置き場「地図の端」。中世の街づくり「ロカトール」と、海の陣取り「島取り合戦」を無料で遊べます。">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Kaisei+Tokumin:wght@800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--forest:#16332c;--leaf:#21473d;--sea:#3cb7ad;--deep:#137483;--night:#0a3f4a;--red:#d63a24;--yel:#f7cf52;--pale:#f3f8f2}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--forest);color:var(--pale);font:500 16.5px/1.75 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+img,svg{display:block;max-width:100%}h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}
+h1,h2{font-family:"Kaisei Tokumin","Hiragino Mincho ProN",serif;font-weight:800;line-height:1.15}
+.band{padding:clamp(48px,7vw,96px) max(5vw,18px)}.in{max-width:1180px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:10px;font-weight:700;font-size:17px;text-decoration:none;background:var(--red);color:#fff;box-shadow:0 4px 0 #8a2010}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a2010}a:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{position:relative;background:linear-gradient(#5fd0c2,#2a9da0 45%,#137483 80%);overflow:hidden}
+.hero .isles{position:absolute;right:0;top:0;width:min(56vw,860px);height:auto;overflow:visible}
+.hero .txt{position:absolute;z-index:2;left:max(5vw,18px);top:clamp(36px,5vw,72px);color:#06262d;max-width:430px}
+.hero h1{font-size:clamp(46px,6.4vw,88px);margin-bottom:14px}
+.hero p{font-weight:700;font-size:17px;line-height:1.7}
+.town{width:100%;height:auto;margin-top:clamp(120px,15vw,250px);position:relative}
+@media(max-width:900px){
+ .hero .txt{position:relative;left:0;top:0;padding:34px 18px 0;max-width:460px}
+ .hero h1{font-size:clamp(50px,15vw,76px)}
+ .hero .isles{width:250px;top:4px;right:-34px}
+ .hero .txt p{max-width:21em}
+ .town{width:940px;max-width:none;margin:-10px 0 0 calc(50% - 480px)}
+}
+</style>
+<header class="hero">
+ <svg class="isles" id="isles" viewBox="0 0 860 420" aria-hidden="true"></svg>
+ <div class="txt">
+  <h1>地図の端</h1>
+  <p>自作ゲームの置き場です。森を切りひらく街づくりと、島を奪い合う陣取り。どちらも無料で、ブラウザですぐに遊べます。</p>
+ </div>
+ <img class="town" src="img/town.webp" srcset="img/town-s.webp 1200w,img/town.webp 2000w" sizes="(max-width:900px) 940px,100vw" width="2000" height="1050" alt="ロカトールの繁栄都市。石壁に囲まれた町の地図が途切れ、その先に海が広がる">
+</header>
+
+<style>
+.pick{background:var(--forest);padding:0 max(5vw,18px)}
+.pick .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pick a{color:inherit;text-decoration:none;padding:26px 0;display:block}.pick a+a{padding-left:clamp(16px,4vw,48px);border-left:2px solid #ffffff2e}
+.pick b{display:block;font-size:clamp(20px,3vw,28px);line-height:1.3;text-decoration:underline;text-decoration-color:var(--yel);text-underline-offset:7px;text-decoration-thickness:3px;margin-bottom:8px}
+.pick span{font-size:15px;line-height:1.55;display:block}
+</style>
+<nav class="pick" aria-label="ゲームを選ぶ"><div class="in">
+ <a href="#lokator"><b>ロカトール</b><span>じっくり町を育てたいときに</span></a>
+ <a href="#shimatori"><b>島取り合戦</b><span>すきま時間に一勝負したいときに</span></a>
+</div></nav>
+
+<style>
+.news{background:var(--yel);color:#1c2a14;padding:18px max(5vw,18px)}.news .in{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline}
+.news b{font-size:18px}.news p{flex:1 1 300px;font-size:16px;line-height:1.65}.news time{font-size:15px}
+</style>
+<aside class="news" id="news" aria-label="更新のお知らせ"><div class="in"><b>今後も更新します</b><p>どちらのゲームも開発の途中です。遊びやすさの改善や新しい要素を、これからも加えていきます。</p><time datetime="2026-12-27">最終更新：2026年12月27日</time></div></aside>
+
+<style>
+.lok{background:var(--leaf)}
+.lok .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px clamp(24px,5vw,72px);align-items:end;margin-bottom:34px}
+.lok h2{font-size:clamp(40px,6vw,64px)}.lok .head div p{font-size:19px;font-weight:700;margin-top:10px}
+.view{position:relative;aspect-ratio:1280/760;border-radius:14px;overflow:hidden;background:#6f9a4b}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}.view img.on{opacity:1}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.steps button{font:inherit;font-weight:700;font-size:clamp(13px,1.7vw,17px);line-height:1.3;color:inherit;background:var(--forest);border:0;border-radius:10px;min-height:56px;padding:8px 2px;cursor:pointer}
+.steps button[aria-pressed=true]{background:var(--yel);color:#1c2a14}
+.cap{min-height:5.4em;margin-top:16px;max-width:44em}.cap b{color:var(--yel)}
+.diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 32px;margin:26px 0 32px}
+.diff div{border-top:2px solid #ffffff40;padding-top:14px}.diff h3{font-size:20px;line-height:1.4;margin-bottom:4px}.diff p{font-size:15.5px;line-height:1.65}
+.act{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center}.act p{font-size:15px;line-height:1.6;flex:1 1 260px;max-width:38em}
+@media(max-width:760px){.lok .head,.diff{grid-template-columns:minmax(0,1fr)}.view{aspect-ratio:1/1;margin:0 -18px;border-radius:0}.steps{gap:5px}.cap{min-height:7.2em}}
+</style>
+<section class="lok band" id="lokator"><div class="in">
+ <div class="head">
+  <div><h2>ロカトール</h2><p>1225年の春、シロンスク。最初の冬を、何人で越せるか。</p></div>
+  <p>あなたは公から森の開拓を任された請負人。13家族、50人と天幕で暮らしながら、木を伐り、食料と薪をたくわえ、家を建てます。同じ川辺が、村になり、やがて城壁のある町になります。</p>
+ </div>
+ <div class="view" id="view"></div>
+ <div class="steps" id="steps" role="group" aria-label="町の段階"></div>
+ <p class="cap" id="cap" aria-live="polite"></p>
+ <div class="diff">
+  <div><h3>簡単：景観づくり</h3><p>飢えと病はほとんどなく、地代も襲撃もなし。花や木で美しい村をつくれます。</p></div>
+  <div><h3>普通：やりくり</h3><p>食料、薪、人手をやりくりして冬を越します。村になると、秋に小さな盗賊団が来ます。</p></div>
+  <div><h3>難しい：防衛も</h3><p>病も寒さも厳しく、地代は重め。盗賊に加えて、隣の領主も兵を送ってきます。</p></div>
+ </div>
+ <div class="act"><a class="btn" href="lokator/index.html">ロカトールを遊ぶ</a><p>開発中の試作版です。途中の段階からも始められます。ゲーム内の1年は、1倍速でおよそ12分です。</p></div>
+</div></section>
+
+<style>
+.shi{background:linear-gradient(#2a9da0,#137483 60%,#0f5f6d)}
+.shi .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:40px clamp(28px,6vw,88px);align-items:center}
+.shi h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;font-size:clamp(38px,5.6vw,62px);margin-bottom:16px}
+.shi .lead{font-size:19px;font-weight:700;line-height:1.7;margin-bottom:26px}
+.shi ul{list-style:none;margin-bottom:32px}.shi li{display:grid;grid-template-columns:3.1em minmax(0,1fr);gap:16px;padding:13px 0;border-top:2px solid #ffffff38;align-items:center;line-height:1.6}
+.shi li b{font:400 30px/1.1 "Dela Gothic One",system-ui,sans-serif;color:var(--yel);white-space:nowrap}
+.phones{position:relative;aspect-ratio:1/1.12;max-width:520px;width:100%;justify-self:center}
+.phones img{position:absolute;width:51%;height:auto;border-radius:clamp(20px,3vw,32px);border:clamp(6px,.8vw,9px) solid #0b1a1e;box-shadow:0 22px 44px #04252e80}
+.phones img:first-child{right:3%;top:0;transform:rotate(5deg)}.phones img:last-child{left:3%;bottom:0;transform:rotate(-3deg)}
+@media(max-width:760px){.shi .in{grid-template-columns:minmax(0,1fr)}.phones{order:0}}
+</style>
+<section class="shi band" id="shimatori"><div class="in">
+ <div>
+  <h2>島取り合戦</h2>
+  <p class="lead">兵を船に乗せて、隣の島へ。敵の城を先に落としたほうが勝ちの、ターン制の陣取りゲームです。</p>
+  <ul>
+   <li><b>3手</b><span>1ターンに動けるのは3回まで。攻めるか、守りを固めるか。</span></li>
+   <li><b>10</b><span>決まった地図に挑むステージ。早く城を落とすほど★が増えます。</span></li>
+   <li><b>2人</b><span>1台のスマホを交代で使って対戦。コンピューター戦は強さが3段階。</span></li>
+   <li><b>霧</b><span>離れた島の兵の数が見えなくなるモード。灯台を取ると先まで見えます。</span></li>
+  </ul>
+  <div class="act"><a class="btn" href="shima/index.html">島取り合戦を遊ぶ</a><p>タップだけで遊べます。1回の勝負は長くても30ターンです。</p></div>
+ </div>
+ <div class="phones"><img src="img/sea2.webp" width="585" height="1170" loading="lazy" alt="ステージを選ぶ画面"><img src="img/sea1.webp" width="585" height="1170" loading="lazy" alt="ステージ9の対戦画面。朱色が自分の島、藍色が敵の島"></div>
+</div></section>
+
+<style>
+.voice{background:var(--yel);color:#1c2a14}.voice .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px clamp(24px,5vw,72px)}
+.voice h2{font-size:clamp(30px,4vw,44px)}.voice p+p{margin-top:12px}.voice p.send{margin:20px 0}
+footer{background:var(--forest);padding:26px max(5vw,18px);font-size:15px}footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center}footer a{color:inherit;padding:10px 0}footer span{margin-right:auto}
+@media(max-width:760px){.voice .in{grid-template-columns:minmax(0,1fr)}footer span{width:100%}}
+</style>
+<section class="voice band" id="voice"><div class="in">
+ <h2>遊んだ感想を、<wbr>聞かせてください</h2>
+ <div><p>どちらのゲームも、まだ手を入れ続けています。改善の要望、不具合、感想など、何でもお送りください。1分ほどで終わります。</p><p class="send"><a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSdFiH6OYx8o0vy2low1aL8S5v4DFABL46u9_nkUbm-hyKK2_A/viewform" target="_blank" rel="noopener">要望・不具合を送る</a></p><p>Googleフォームが開きます。ログインは要りません。</p><p>遊んだ記録は、お使いのブラウザの中に保存されます。ブラウザのデータを消すと、記録も消えます。</p></div>
+</div></section>
+<footer><div class="in"><span>制作：地図の端</span><a href="#lokator">ロカトール</a><a href="#shimatori">島取り合戦</a><a href="#voice">要望・不具合</a></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const ST=[['開拓地','50人が天幕で眠る春。森を伐って小屋を建て、11月の寒さまでに一家に一軒を目指します。'],['村','冬を越えると村になります。畑と水車と教会を築き、住人どうしの対立する声を裁きます。'],['市場町','市が立ち、銀貨で売り買いが始まります。羊毛を織り、ビールを醸し、都市法を目指します。'],['自治都市','石造りの市庁舎や教会を建て、裁きの先例を積み重ねます。1241年には、モンゴル軍が迫ります。'],['繁栄都市','大聖堂を建て、遠い町へ隊商を送り、千人の都市を目指します。']];
+$('view').innerHTML=ST.map((s,i)=>`<img src="img/st${i+1}.webp" width="1280" height="760" ${i<4?'loading="lazy" ':''}alt="${s[0]}の画面">`).join('');
+$('steps').innerHTML=ST.map(s=>`<button type="button">${s[0]}</button>`).join('');
+const show=n=>{[...$('view').children].forEach((e,i)=>{e.classList.toggle('on',i===n);e.alt=i===n?ST[i][0]+'の画面':''});[...$('steps').children].forEach((e,i)=>e.setAttribute('aria-pressed',i===n));$('cap').innerHTML=`<b>${ST[n][0]}</b>　${ST[n][1]}`};
+[...$('steps').children].forEach((e,i)=>e.onclick=()=>show(i));show(0);
+
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const blob=(r,R)=>{const n=9,p=[],f=v=>v.toFixed(1);for(let k=0;k<n;k++){const a=(k+r()*.4)/n*Math.PI*2,d=R*(.8+r()*.32);p.push([Math.cos(a)*d,Math.sin(a)*d*.7])}let s='';for(let k=0;k<n;k++){const a=p[k],b=p[(k+1)%n],z=p[(k+n-1)%n];if(!k)s+=`M${f((z[0]+a[0])/2)},${f((z[1]+a[1])/2)}`;s+=`Q${f(a[0])},${f(a[1])} ${f((a[0]+b[0])/2)},${f((a[1]+b[1])/2)}`}return s+'Z'};
+const palm='<path d="M0,0Q3,-10 -1,-21" stroke="#7a5230" stroke-width="3.5" fill="none"/><path d="M-1,-21q-9,-4 -15,4M-1,-21q9,-4 15,4M-1,-21q-5,-10 -12,-9M-1,-21q6,-10 13,-8" stroke="#2c7343" stroke-width="4" fill="none" stroke-linecap="round"/>';
+const castle=c=>`<path d="M-17,6H17L14,-6H-14Z" fill="#9b9283"/><path d="M-11,-13H11V-5H-11Z" fill="#f7f2e8"/><path d="M-18,-12H18L12,-19H-12Z" fill="${c}"/><path d="M-7,-26H7V-19H-7Z" fill="#f7f2e8"/><path d="M-11,-25H11L6,-33H-6Z" fill="${c}"/>`;
+const light='<path d="M-7,5H7L4,-25H-4Z" fill="#f7f2e8"/><path d="M-6,-3H6L5.4,-9H-5.4ZM-5,-15H5L4.6,-20H-4.6Z" fill="#d63a24"/><path d="M-6,-32H6V-25H-6Z" fill="#f7cf52"/><path d="M-8,-32H8L0,-39Z" fill="#3a2d22"/>';
+const isle=(x,y,R,k,seed)=>{const d=blob(rng(seed),R);return `<g transform="translate(${x},${y})"><path d="${d}" fill="#a9ece0" opacity=".6" transform="scale(1.32)"/><path d="${d}" fill="#0a5560" opacity=".35" transform="translate(3,7)"/><path d="${d}" fill="#f2dfaa"/><path d="${d}" fill="#6caf58" transform="translate(-1,-3) scale(.76)"/><g transform="scale(${R/34})">${k}</g></g>`};
+const boat=(x,y,s,c)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M-17,-2H17L11,8H-11Z" fill="#5b3a1e"/><path d="M0,-2V-30" stroke="#3b2a1a" stroke-width="2.5"/><path d="M2,-29Q20,-18 17,-6H2Z" fill="${c}"/><path d="M-24,11q8,-5 16,0q8,5 16,0q8,-5 16,0" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" fill="none"/></g>`;
+const W=rng(5);let w='';for(let i=0;i<34;i++)w+=`<path d="M${W()*840|0},${W()*400|0}q7,-6 14,0q7,-6 14,0" stroke="#fff" stroke-opacity=".32" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+const way=(a,b,c,d)=>`<path d="M${a},${b}L${c},${d}" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="1 11" stroke-linecap="round"/>`;
+$('isles').innerHTML=w+way(330,72,520,140)+way(520,140,730,92)+way(520,140,760,250)+isle(330,72,40,palm,3)+isle(520,140,50,castle('#d63a24'),11)+isle(730,92,46,castle('#2b3b9e'),23)+isle(760,250,42,light,31)+boat(622,122,1.15,'#d63a24')+boat(420,190,.8,'#f7f2e8');
+}
+</script>
+<script data-goatcounter="https://simatorigassenn.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

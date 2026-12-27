@@ -1,1 +1,7 @@
-# chizunohashi.github.io
+# 地図の端
+
+自作ブラウザゲームの公開ページです。
+
+- 公開ページ: https://chizunohashi.github.io/
+- ロカトール（中世の街づくり）
+- 島取り合戦（ターン制の陣取り）
