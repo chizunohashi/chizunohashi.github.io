@@ -26,7 +26,7 @@ const Sim = (() => {
     hunt:   { n: '狩人小屋', w: 2, h: 2, logs: 8, work: 16, max: 3, def: 2, r: 17, job: '狩人', d: '鹿を狩る。獲りすぎると減る' },
     fish:   { n: '漁師小屋', w: 2, h: 2, logs: 8, work: 16, max: 3, def: 2, job: '漁師', d: '川辺に建てる。冬は獲れにくい' },
     well:   { n: '井戸', w: 1, h: 1, logs: 5, work: 18, d: '清い水で赤痢を防ぐ' },
-    store:  { n: '貯蔵庫', w: 3, h: 2, logs: 14, work: 30, d: '食料を4000まで入れられる。入れた分は傷みが大きく減る。外に積んだ麦は早く傷む。運び先にもなる' },
+    store:  { n: '貯蔵庫', w: 3, h: 2, logs: 14, work: 30, d: '食料を4000まで入れられる。入れた分は傷みが大きく減る。3段階まで大きくできる。外に積んだ麦は早く傷む。運び先にもなる' },
     field:  { n: '畑', w: 4, h: 3, logs: 2, work: 16, ph: 2, d: '手伝いの人が種をまき、刈り入れる' },
     church: { n: '木造教会', w: 3, h: 3, logs: 45, work: 80, ph: 2, d: '祈る家の信頼を支える。収穫の十分の一を納める' },
     mill:   { n: '水車小屋', w: 2, h: 2, logs: 16, work: 34, max: 2, def: 1, job: '粉ひき', ph: 2, d: '川辺で穀物を粉にひく。1月と2月は凍って止まる' },
@@ -159,7 +159,7 @@ const Sim = (() => {
     const r = []; for (let c = goal; c !== st; c = P[c]) r.push(c); return r.reverse();
   }
 
-  const isCamp = (x, y) => Math.abs(x - CAMP.x) <= 3 && Math.abs(y - CAMP.y) <= 3;
+  const isCamp = (S, x, y) => !S.nocamp && Math.abs(x - CAMP.x) <= 3 && Math.abs(y - CAMP.y) <= 3;
   // 大聖堂の工期。1期目の費用は建てるときに払う
   const DOM = [{ n: '基礎と内陣', logs: 60, stone: 150, silver: 150, work: 150 }, { n: '身廊', logs: 70, stone: 220, silver: 220, work: 180 }, { n: '二つの塔', logs: 60, stone: 260, silver: 260, work: 200 }, { n: '尖塔と色ガラス', logs: 60, stone: 150, silver: 360, work: 180 }];
   const workOf = b => b.k === 'dom' ? DOM[Math.min(3, b.lv || 0)].work : B[b.k].work;
@@ -191,7 +191,7 @@ const Sim = (() => {
       if (S.T[i] === 4) return '苗木が育っている';
       if (S.wall && S.wall[i] || S.wp && S.wp[i] === 1) return S.ws && S.ws[i] ? '石壁がある' : '木柵がある';
       if (S.occ[i] && !(o && o.free.has(S.occ[i]))) return 'ほかの建物がある';
-      if (isCamp(u, v)) return '野営地の上には建てられない';
+      if (isCamp(S, u, v)) return '野営地の上には建てられない';
       if (S.bush[i] !== undefined) return '木の実の茂みがある';
       if (west(u, v) ? riverX(v + .5) - RW - u < 2.6 : k === 'fish' && u - riverX(v + .5) - RW < 1.6) w = true;
     }
@@ -207,6 +207,14 @@ const Sim = (() => {
     return b;
   }
   // 橋は、渡った先に人や建物があるうちは壊せない
+  // 野営地：村になったら片づけられる。片づけた後は、いちばん近い貯蔵庫が荷下ろしと集まりの場所になる
+  const hub = S => { const b = S.nocamp && best(S.b.filter(b => b.k === 'store' && b.ok), b => Math.hypot(b.x - CAMP.x, b.y - CAMP.y)); return b ? door(S, b) : I(CAMP.x, CAMP.y + 1); };
+  const campWhy = S => S.nocamp ? 'もう片づけた' : !(S.phase >= 2) ? '村になると片づけられる' : S.raid ? '敵がいる間は片づけられない' : cnt(S, 'store', 1) ? '' : '先に貯蔵庫が要る。ここにある蓄えを移すため';
+  function strike(S) { if (campWhy(S)) return false; S.nocamp = 1; S.stock.logs += 10; S.dirty = 1; log(S, '野営地を片づけた。荷車は解かれ、跡地に家が建てられるようになった。', 'good'); return true; }
+  // 家のない家族が天幕を張る所（野営地を片づけた後）
+  function pitches(S, n) { const h = hub(S), hx = X(h), hy = Y(h), c = [], r = [];
+    for (let y = hy - 9; y <= hy + 9; y++) for (let x = hx - 9; x <= hx + 9; x++) { if (!reach(S, x, y)) continue; const i = I(x, y); if ((S.T[i] === 0 || S.T[i] === 3) && !S.occ[i] && !S.road[i] && S.bush[i] === undefined && !(S.wall && S.wall[i]) && !(S.wp && S.wp[i]) && !(S.plant && S.plant[i])) c.push([x, y]); }
+    c.sort((a, b) => Math.hypot(a[0] - hx, a[1] - hy) - Math.hypot(b[0] - hx, b[1] - hy)); for (const q of c) { if (r.length >= n) break; if (!r.some(o => Math.max(Math.abs(o[0] - q[0]), Math.abs(o[1] - q[1])) < 2)) r.push(q); } return r; }
   function keepWhy(S, b) { if (b && b.k === 'dom' && b.lv) return '建てはじめた大聖堂は壊せない';
     if (b.k !== 'bridge' || !b.ok) return '';
     const on = i => S.occ[i] === b.id, at = p => I(Math.floor(p.x), Math.floor(p.y)), all = [...S.p, ...(S.raid ? S.raid.u : [])];
@@ -247,7 +255,7 @@ const Sim = (() => {
     pay(S, to); b.k = to; b.ok = false; b.prog = 0; return b;
   }
   // 家の自動の建て替え。S.au = { on, town, stoneh, block（種類ごとの入切）, lv（手元に残す量） }。無ければ動かない
-  const KEEP = [{ n: '少なめ', logs: 5, stone: 20, silver: 50 }, { n: 'ふつう', logs: 25, stone: 60, silver: 150 }, { n: '多め', logs: 120, stone: 200, silver: 500 }], UPS = ['town', 'stoneh', 'block'], UPA = [...UPS, 'field'];
+  const KEEP = [{ n: '少なめ', logs: 5, stone: 20, silver: 50 }, { n: 'ふつう', logs: 25, stone: 60, silver: 150 }, { n: '多め', logs: 120, stone: 200, silver: 500 }], UPS = ['town', 'stoneh', 'block'], UPA = [...UPS, 'field', 'store'];
   function autoKeep(S) {   // 決めた量に、住人が待っている大きな建物の分を足して残す
     const r = { ...KEEP[S.au.lv], for: '' }; for (const q of S.req || []) { const d = REQ[q.k], [a, k] = typeof d.act === 'function' ? d.act(S) : d.act, [v, n] = d.goal(S); if (v >= n || d.way && d.way(S)) continue; const c = a === 'dom' ? domCost(S) : a === 'tool' && B[k] || a === 'up' && !UPS.includes(k) && B[k]; if (!c || !c.stone && !c.silver) continue; r.logs += c.logs; r.stone += c.stone || 0; r.silver += c.silver || 0; r.for = r.for || (a === 'dom' ? `大聖堂の「${c.n}」` : c.n); }
     if (S.phase === 3 && S.b.filter(b => b.k === 'town').length >= 10) { r.silver += 500; r.for = '都市法'; }   // 目標の10軒がそろったら、銀貨をためる
@@ -258,9 +266,9 @@ const Sim = (() => {
     const m = S.b.find(b => b.k === 'market') || CAMP, hs = S.b.filter(isHome), busy = hs.filter(b => !b.ok && b.k !== 'house').length, r = autoKeep(S); let why = '';
     const i0 = UPA.indexOf(S.au.last) + 1;   // 同じ種類が続かないよう、順番に回す
     for (const k of [...UPA.slice(i0), ...UPA.slice(0, i0)]) {
-      if (!S.au[k] || k !== 'field' && S.phase < B[k].ph) continue; const fl = k === 'field', b = fl ? fieldNext(S, b => { const d = FIELD[(b.lv || 0) + 1]; return S.phase >= d.ph && (!d.needs.length || d.needs.some(k => cnt(S, k, 1))); }) : best(hs.filter(b => b.k === B[k].up && b.ok && !b.burn && !b.nu), b => Math.hypot(b.x - m.x, b.y - m.y)); if (!b) continue;
-      const d = fl ? FIELD[(b.lv || 0) + 1] : B[k], s = [['logs', S.stock.logs, '丸太'], ['stone', S.stock.stone || 0, '石'], ['silver', S.money || 0, '銀貨']].find(([c, v]) => d[c] && v < d[c] + r[c]);
-      if (!s) { const n = fl ? S.b.filter(b => b.imp).length : busy; if (n < (fl ? 2 : Math.min(3, 1 + Math.floor(hs.length / 40)))) return { b, k, n: d.n }; why = why || `${fl ? '畑' : '家'}の工事中 ${n}${fl ? '枚' : '軒'}。終わりしだい次へ進む`; continue; }
+      if (!S.au[k] || !LEVELS[k] && S.phase < B[k].ph || k === 'store' && food(S) < roomOf(S, 1) * .8) continue; const fl = LEVELS[k], b = fl ? nextUp(S, k, b => { const d = fl[(b.lv || 0) + 1]; return S.phase >= d.ph && (!d.needs.length || d.needs.some(k => cnt(S, k, 1))); }) : best(hs.filter(b => b.k === B[k].up && b.ok && !b.burn && !b.nu), b => Math.hypot(b.x - m.x, b.y - m.y)); if (!b) continue;
+      const d = fl ? fl[(b.lv || 0) + 1] : B[k], s = [['logs', S.stock.logs, '丸太'], ['stone', S.stock.stone || 0, '石'], ['silver', S.money || 0, '銀貨']].find(([c, v]) => d[c] && v < d[c] + r[c]);
+      if (!s) { const n = fl ? S.b.filter(b => b.k === k && b.imp).length : busy; if (n < (k === 'store' ? 1 : fl ? 2 : Math.min(3, 1 + Math.floor(hs.length / 40)))) return { b, k, n: d.n }; why = why || `${k === 'store' ? '貯蔵庫' : fl ? '畑' : '家'}の工事中 ${n}${k === 'store' ? '棟' : fl ? '枚' : '軒'}。終わりしだい次へ進む`; continue; }
       why = why || `次の「${d.n}」は、${s[2]}が${Math.ceil(d[s[0]] + r[s[0]])}たまると始まる（いま${Math.floor(s[1])}）${r.for && r[s[0]] > KEEP[S.au.lv][s[0]] ? `。${r.for}の分も残している` : ''}`;
     }
     return { why: why || 'いま進められる工事はない' };
@@ -386,7 +394,7 @@ const Sim = (() => {
   const near = (p, i) => Math.hypot(X(i) + .5 - p.x, Y(i) + .5 - p.y);
   function go(S, p, i, q, act) { const r = path(S, p.x, p.y, i); if (!r) return false; p.path = r; p.q = q; p.act = act; return true; }
   function deposit(S, p) {
-    let best = I(CAMP.x, CAMP.y + 1), bd = near(p, best);
+    let best = hub(S), bd = near(p, best);
     for (const b of S.b) if (b.k === 'store' && b.ok) { const i = door(S, b), d = near(p, i); if (d < bd) { bd = d; best = i; } }
     go(S, p, best, { k: 'dep', w: .2 }, `${NAMES[p.carry.k]}を運んでいる`);
   }
@@ -420,7 +428,7 @@ const Sim = (() => {
     const crew = {}; for (const o of S.p) if (o.q && o.q.k === 'build') crew[o.q.b] = (crew[o.q.b] || 0) + 1;
     const sites = S.b.filter(c => (!c.ok || c.imp) && !(crew[c.id] >= 5));
     const s = best(sites, c => c.id * .5 + Math.hypot(c.x - p.x, c.y - p.y));
-    if (s && go(S, p, door(S, s), { k: 'build', b: s.id, w: 1 }, s.ok ? '畑をよくしている' : `${B[s.k].n}を建てている`)) return;
+    if (s && go(S, p, door(S, s), { k: 'build', b: s.id, w: 1 }, s.ok ? s.k === 'store' ? '貯蔵庫を大きくしている' : '畑をよくしている' : `${B[s.k].n}を建てている`)) return;
     for (const [src, k, act] of [[S.wp, 'fence', '壁を築いている'], [S.plant, 'plant', '苗木を植えている']]) { if (!src) continue; const c = best(Object.keys(src).map(Number).filter(i => !taken.has(i) && (k !== 'fence' || (src[i] === 2 ? S.stock.stone >= 1 && S.T[i] !== 2 : S.stock.logs >= 1))), i => near(p, i)); if (c !== null && go(S, p, c, { k, i: c, w: 1.2 }, act)) return; }
     const m = best(Object.keys(S.mark).map(Number).filter(i => !taken.has(i)), i => near(p, i));
     if (m !== null && go(S, p, m, { k: 'chop', i: m, w: 3 }, '木を切っている')) return;
@@ -436,7 +444,7 @@ const Sim = (() => {
   function wander(S, p, act) {
     const h = S.h.find(h => h.id === p.hh), b = h && h.home && S.b.find(b => b.id === h.home);
     const mk = S.phase >= 3 && Math.floor(S.t) % 7 < 2 && !p.sick && p.id % 2 && S.b.find(b => b.k === 'market' && b.ok);
-    const c = mk ? [mk.x + 2, mk.y + 2.5] : b ? [b.x + .5, b.y + 2] : [CAMP.x, CAMP.y];
+    const c = mk ? [mk.x + 2, mk.y + 2.5] : b ? [b.x + .5, b.y + 2] : S.nocamp ? [X(hub(S)), Y(hub(S))] : [CAMP.x, CAMP.y];
     const x = Math.floor(c[0] + (rnd(S) - .5) * 5), y = Math.floor(c[1] + (rnd(S) - .5) * 5);
     if (!reach(S, x, y) || !go(S, p, I(x, y), { k: 'idle', w: 2 + rnd(S) * 4 }, act)) { p.q = { k: 'idle', w: 2 }; p.act = act; }
   }
@@ -457,7 +465,7 @@ const Sim = (() => {
     else if (q.k === 'bake') { if (S.stock.flour >= 12) { S.stock.flour -= 12; S.stock.fire = Math.max(0, S.stock.fire - 1); take('bread', 17); } }
     else if (q.k === 'sow') { const b = S.b.find(b => b.id === q.b); if (b && b.st === 'sow' && ++b.prog >= SOW) grow(S, b, 1); }
     else if (q.k === 'reap') { const b = S.b.find(b => b.id === q.b); if (b && b.st === 'ripe') { const n = Math.round(YIELD * fieldX(b) * b.fert / 100 * b.frac * (S.wx || 1) * (cnt(S, 'church', 1) ? .9 : 1) * (led(S, 'field') ? 1.12 : 1) * (S.phase >= 3 ? S.stock.tools >= 1 ? 1.65 : 1.35 : 1) / REAP); b.prog++; b.got += n; take('grain', n); if (b.prog >= REAP) reaped(S, b); } }
-    else if (q.k === 'build') { const b = S.b.find(b => b.id === q.b); if (b && !b.ok) { b.prog += 1; if (b.prog >= workOf(b)) complete(S, b); else p.q = { k: 'build', b: b.id, w: 1 }; } else if (b && b.imp) { if (++b.imp.prog >= FIELD[b.imp.lv].work) { b.lv = b.imp.lv; delete b.imp; log(S, `「${FIELD[b.lv].n}」ができた。`, 'good'); } else p.q = { k: 'build', b: b.id, w: 1 }; } }
+    else if (q.k === 'build') { const b = S.b.find(b => b.id === q.b); if (b && !b.ok) { b.prog += 1; if (b.prog >= workOf(b)) complete(S, b); else p.q = { k: 'build', b: b.id, w: 1 }; } else if (b && b.imp) { if (++b.imp.prog >= LEVELS[b.k][b.imp.lv].work) { b.lv = b.imp.lv; delete b.imp; log(S, `「${LEVELS[b.k][b.lv].n}」ができた。`, 'good'); } else p.q = { k: 'build', b: b.id, w: 1 }; } }
   }
   function complete(S, b) {
     b.ok = true; const d = B[b.k];
@@ -504,11 +512,13 @@ const Sim = (() => {
   }
 
   function daily(S) {
-    if (S.lay) layRun(S); if (S.au) { const u = autoUp(S); if (u.b && (u.k === 'field' ? improve(S, u.b.id) : rebuild(S, u.b.id))) S.au.last = u.k; }
+    if (S.lay) layRun(S); if (S.au) { const u = autoUp(S); if (u.b && (LEVELS[u.k] ? improve(S, u.b.id) : rebuild(S, u.b.id))) S.au.last = u.k; }
     requests(S);
     const m = month(S), c = cold(S), stored = S.b.some(b => b.k === 'store' && b.ok), well = S.b.some(b => b.k === 'well' && b.ok), t = Math.floor(S.t);
     { const q = larder(S).L; for (const k of FOODS) S.stock[k] *= 1 - q[k].r; } S.ate = S.ate || {}; 
-    if (!(S.req || []).some(r => r.k === 'stores')) { const l = larder(S), n = cnt(S, 'store'); if (S.rq) delete S.rq.stores; S.stN = S.phase && n && n < 8 && food(S) > l.room * 1.25 ? n + 1 : 0; }
+    if (!(S.req || []).some(r => r.k === 'stores')) { const l = larder(S), n = cnt(S, 'store'); if (S.rq) delete S.rq.stores; S.stN = S.phase && n && food(S) > l.room * 1.25 && (n < 8 || nextUp(S, 'store', b => S.phase >= STORE[(b.lv || 0) + 1].ph)) ? l.room + STORE[0].room : 0; }
+    // 貯蔵庫がすべていっぱいになったら一度だけ知らせる。1割あくまでは繰り返さない。full 1 まだ見ていない, 2 見た
+    { const l = larder(S), n = cnt(S, 'store', 1); if (!n || l.used < l.room * .9) delete S.full; else if (!S.full && l.used >= l.room - 1) { S.full = 1; log(S, `${n > 1 ? `貯蔵庫が${n}棟ともいっぱいになった` : '貯蔵庫がいっぱいになった'}。入りきらない食料は外で傷んでいく。`, 'warn'); } }
     let need = S.p.length * eat(S); const want = need;
     // 村になってからは、卵とミルクと肉は毎日少しずつ食べる（足りない日は次の行で全部食べる）
     if (S.phase) for (const k of ['milk', 'egg', 'meat']) { const u = Math.min(want * TABLE, S.stock[k] || 0); S.stock[k] -= u; need -= u; if (u > .5) S.ate[k] = t; }
@@ -593,12 +603,12 @@ const Sim = (() => {
     fuel: { goal: S => { const w = winter(S); return [Math.floor(w.fire), Math.ceil(w.fireNeed)]; }, act: JOBS, t: '薪を冬の分までためてほしい', say: '夜の寒さが変わってきた。木こりと薪割りを増やして、春までの薪を積んでほしい', if: S => S.t % YEAR > 110 && cnt(S, 'split', 1), who: (S, p) => p.a > 45, ty: 'この山を見ると、冬が怖くなくなる' },
     eat: { goal: S => { const w = winter(S); return [Math.floor(w.food), Math.ceil(w.foodNeed)]; }, act: JOBS, t: '食料を冬の分までためてほしい', say: '冬は長い。人を回して、春までの分を蓄えてほしい', if: S => S.t % YEAR > 110, who: (S, p) => p.s === 'f' && kidIn(S, p, 12), ty: '子どもたちに、ひもじい思いをさせずに済む' },
     church: { ...bld('church'), ph: 2, t: '教会を建ててほしい', say: '子の洗礼も、死者の弔いも、隣の村まで歩いている。木造でいい、祈る場所がほしい', if: S => S.done.c_first && !(S.prom || []).some(q => q.k === 'church'), who: (S, p) => sideOf(S, p) === 'faith', ty: '鐘の音が、ようやくこの村にも響く' },
-    fields: { goal: S => [fieldPow(S), fieldNeed(S)], way: S => fieldPow(S, 1) >= fieldNeed(S), act: S => fieldNext(S, b => !fieldLack(S, b)) ? ['fup', '', '畑を一段よくする'] : ['tool', 'field', '畑を開く'], ph: 2, t: '麦の実りを増やしてほしい', say: '口が増えれば麦も要る。畑を開くか、今ある畑をよくしてほしい。三つに分けて、一つは休ませながら使うものだ', if: S => S.done.c_first, who: (S, p) => sideOf(S, p) === 'field', ty: 'いい土だ。きっとよく実る' },
+    fields: { goal: S => [fieldPow(S), fieldNeed(S)], way: S => fieldPow(S, 1) >= fieldNeed(S), act: S => nextUp(S, 'field', b => !fieldLack(S, b)) ? ['fup', '', '畑を一段よくする'] : ['tool', 'field', '畑を開く'], ph: 2, t: '麦の実りを増やしてほしい', say: '口が増えれば麦も要る。畑を開くか、今ある畑をよくしてほしい。三つに分けて、一つは休ませながら使うものだ', if: S => S.done.c_first, who: (S, p) => sideOf(S, p) === 'field', ty: 'いい土だ。きっとよく実る' },
     hen: { ...bld('hen'), ph: 2, t: '鶏を飼わせてほしい', say: '森の鹿も減って、このところ粥ばかりだ。鶏がいれば、毎朝卵が食べられる', if: S => cnt(S, 'field', 1) >= 3, who: (S, p) => p.s === 'f' && p.a > 14, ty: '今朝は六つも産んだよ' },
     cow: { ...bld('cow'), ph: 2, t: '牛を飼わせてほしい', say: '牛がいればミルクも肉も取れる。犂を引かせれば、同じ畑から麦が半分よけいに取れる', if: S => cnt(S, 'hen', 1) && cnt(S, 'mill'), who: (S, p) => sideOf(S, p) === 'field', ty: 'おとなしい、いい牛だ。よく乳を出す' },
     hens: { goal: S => [cnt(S, 'hen', 1), Math.ceil(S.p.length / 150)], way: S => cnt(S, 'hen') >= Math.ceil(S.p.length / 150), act: ['tool', 'hen', '鶏小屋を建てる'], ph: 3, t: '鶏小屋を増やしてほしい', say: '人が増えて、卵が皆に行き渡らない。もう一軒あれば、市にも出せる', if: S => S.p.length > 200 && cnt(S, 'hen', 1), who: (S, p) => p.s === 'f' && p.a > 14, ty: '朝がにぎやかになったよ' },
     cows: { goal: S => [cnt(S, 'cow', 1), Math.ceil(S.p.length / 250)], way: S => cnt(S, 'cow') >= Math.ceil(S.p.length / 250), act: ['tool', 'cow', '牛小屋を建てる'], ph: 3, t: '牛小屋を増やしてほしい', say: '肉もミルクも、ひと月に何度も口に入らない。牛をもう少し増やせないか', if: S => S.p.length > 280 && cnt(S, 'cow', 1), who: (S, p) => sideOf(S, p) === 'field', ty: '子牛も生まれた。来年が楽しみだ' },
-    stores: { goal: S => [cnt(S, 'store', 1), S.stN || 0], way: S => cnt(S, 'store') >= S.stN, act: ['tool', 'store', '貯蔵庫を建てる'], ph: 2, t: '貯蔵庫を増やしてほしい', say: '蔵に入りきらない食べ物が、外で傷んでいく。もう一棟あれば、冬までもつ', if: S => S.stN > 0, who: (S, p) => p.s === 'f' && p.a > 25, ty: 'これで、傷んだ物を捨てずに済む' },
+    stores: { goal: S => [roomOf(S), S.stN || 0], way: S => roomOf(S, 1) >= S.stN, act: S => { const b = nextUp(S, 'store', b => !fieldLack(S, b)); return b ? ['sup', b.id, '貯蔵庫を大きくする'] : ['tool', 'store', '貯蔵庫を建てる']; }, ph: 2, t: '食料の蔵を広げてほしい', say: '蔵に入りきらない食べ物が、外で傷んでいく。今ある蔵を大きくするか、もう一棟建ててほしい', if: S => S.stN > 0, who: (S, p) => p.s === 'f' && p.a > 25, ty: 'これで、傷んだ物を捨てずに済む' },
     mill: { ...bld('mill'), ph: 2, t: '水車小屋がほしい', say: '石臼を手で回すのは一日仕事だ。川に水車をかければ、村じゅうの粉がひける', if: S => cnt(S, 'field', 1) >= 3, who: (S, p) => sideOf(S, p) === 'craft', ty: '水車が回る音は、いいものだな' },
     bake: { ...bld('bake'), ph: 2, t: 'パン焼き窯がほしい', say: '粥ばかりでは力が出ない。粉があるなら、パンを焼かせてほしい', if: S => cnt(S, 'mill'), who: (S, p) => p.s === 'f' && p.a > 20, ty: '焼きたてを、いちばんに持っていくよ' },
     guard: { ...bld('guard'), urgent: 1, t: '番小屋を建ててほしい', say: '森に見慣れない足跡があった。鍬しか持たない者ばかりでは、蔵を守れない', if: S => S.raidAt || S.raid, who: (S, p) => p.s === 'm' && p.a > 20 && p.a < 50, ty: '槍を磨いておく。夜も見回ろう' },
@@ -675,11 +685,18 @@ const Sim = (() => {
   }
   // 自治都市では、畑が大きく足りないときも後回しにしない
   // 貯蔵庫：傷みやすい物から順に入る。n 今の量, in 貯蔵庫の中, r 1日に傷む割合, bare 貯蔵庫がないときの割合
-  const ROOM = 4000, OUT = 3;   // OUT：村になってから、蔵の外に積んだ麦と粉は湿気とねずみで早く傷む
-  function larder(S) {
-    const room = S.b.filter(b => b.k === 'store' && b.ok).length * ROOM, c = cold(S) ? .5 : 1; let left = room; const L = {};
-    for (const k of Object.keys(SPOIL).sort((a, b) => SPOIL[b] - SPOIL[a])) { const n = S.stock[k] || 0, i = Math.min(n, left); left -= i; const x = S.phase && (k === 'grain' || k === 'flour') ? OUT : 1, bare = SPOIL[k] * D_(S).spoil * x * c; L[k] = { n, in: i, bare, r: SPOIL[k] * D_(S).spoil * (i ? i === n ? .25 : (i * .25 + (n - i) * x) / n : x) * c }; }
-    return { room, used: room - left, L, loss: Object.values(L).reduce((a, q) => a + q.n * q.r, 0), bare: Object.values(L).reduce((a, q) => a + q.n * q.bare, 0) };
+  const OUT = 3;   // OUT：村になってから、蔵の外に積んだ麦と粉は湿気とねずみで早く傷む
+  // 貯蔵庫の段。room 1棟に入る量, keep 中の食料の傷み方（外を1とする）
+  const STORE = [{ n: '貯蔵庫', room: 4000, keep: .25 }, { n: '二階建ての貯蔵庫', room: 8000, keep: .2, ph: 2, logs: 24, work: 30, needs: [], d: '床を高くして二階を足す' }, { n: '石の穀物蔵', room: 16000, keep: .12, ph: 4, logs: 12, stone: 40, silver: 60, work: 46, needs: [], d: '厚い石壁で湿気とねずみを防ぐ' }, { n: '大穀倉', room: 28000, keep: .06, ph: 5, logs: 20, stone: 90, silver: 140, work: 80, needs: [], d: '石壁を高く積み、屋根の窓から風を通す' }];
+  const roomOf = (S, plan) => S.b.reduce((a, b) => a + (b.k !== 'store' || !plan && !b.ok ? 0 : STORE[plan && b.imp ? b.imp.lv : b.lv || 0].room), 0);
+  function larder(S) {   // よく保つ蔵から順に、傷みやすい物を入れる
+    const bins = S.b.filter(b => b.k === 'store' && b.ok).map(b => ({ left: STORE[b.lv || 0].room, keep: STORE[b.lv || 0].keep })).sort((a, b) => a.keep - b.keep), room = bins.reduce((a, q) => a + q.left, 0), c = cold(S) ? .5 : 1, L = {}; let used = 0;
+    for (const k of Object.keys(SPOIL).sort((a, b) => SPOIL[b] - SPOIL[a])) {
+      const n = S.stock[k] || 0, x = S.phase && (k === 'grain' || k === 'flour') ? OUT : 1, base = SPOIL[k] * D_(S).spoil * c; let rest = n, sum = 0, one = 0;
+      for (const q of bins) { const i = Math.min(rest, q.left); if (!i) continue; q.left -= i; rest -= i; sum += i * q.keep; if (i === n) one = q.keep; }
+      used += n - rest; L[k] = { n, in: n - rest, bare: base * x, r: base * (one || (n ? (sum + rest * x) / n : x)) };
+    }
+    return { room, used, L, loss: Object.values(L).reduce((a, q) => a + q.n * q.r, 0), bare: Object.values(L).reduce((a, q) => a + q.n * q.bare, 0) };
   }
   // 食卓の品数：この10日に食べた、麦と粉のほかの物
   const dishes = S => FOODS.filter(k => k !== 'grain' && k !== 'flour' && S.ate && S.t - S.ate[k] < 10).length;
@@ -716,7 +733,7 @@ const Sim = (() => {
       const E = []; for (let i = 1; i < N - 1; i++) for (const [x, v] of [[1, i], [i, 1], [i, N - 2]]) if (reach(S, x, v)) E.push([x, v]);
       const [ex, ey] = E[Math.floor(rnd(S) * E.length)], q = S.raidAt; S.raidAt = null;
       S.raid = { t, n: q.n, lord: q.lord, ...(q.khan ? { khan: 1 } : {}), ...(q.siege ? { siege: 1 } : {}), home: I(ex, ey), lost: {}, down: 0, u: [] };
-      const goals = [I(CAMP.x, CAMP.y + 1), ...S.b.filter(b => b.k === 'store' && b.ok).map(b => door(S, b))], g = best(goals, i => Math.hypot(X(i) - ex, Y(i) - ey));
+      const goals = [hub(S), ...S.b.filter(b => b.k === 'store' && b.ok).map(b => door(S, b))], g = best(goals, i => Math.hypot(X(i) - ex, Y(i) - ey));
       for (let i = 0; i < q.n; i++) { const u = { id: ++S.ids, x: ex + .2 + rnd(S) * .6, y: ey + .2 + rnd(S) * .6, hp: q.khan ? 115 : q.lord ? 125 : 90, st: 'go', w: i * .5, c: i, path: [], s: 'm', a: 30 }; u.path = foePath(S, u, g); S.raid.u.push(u); }
       for (const p of S.p) if (p.job && !p.carry && S.b.some(b => b.id === p.job && b.k === 'guard')) drop(p);
       if (q.khan || q.siege) for (const p of S.p) if (!p.job && !p.carry) drop(p);
@@ -770,15 +787,16 @@ const Sim = (() => {
   const fieldFor = n => Math.max(3, Math.ceil(Math.min(n, 130) / 11) + Math.max(0, Math.ceil((n - 130) / 8)));
   // 畑の段。x は1枚の実り。needs は先に要る建物
   const FIELD = [{ n: '畑', x: 1 }, { n: '牛で耕す畑', x: 1.5, ph: 2, logs: 10, work: 16, needs: ['cow'], d: '牛に重い犂を引かせ、土を深く返す' }, { n: '堆肥を入れた畑', x: 2, ph: 3, logs: 4, silver: 30, work: 18, needs: ['cow', 'fold'], d: '牛や羊の堆肥をすき込み、生け垣で囲う' }, { n: '水路を引いた畑', x: 2.6, ph: 4, logs: 6, stone: 20, silver: 40, work: 26, needs: [], d: '川の水を引き、日照りの年も実らせる' }];
+  const LEVELS = { field: FIELD, store: STORE };
   const fieldX = b => FIELD[b.lv || 0].x;
   const fieldPow = (S, plan) => Math.round(S.b.reduce((a, b) => a + (b.k !== 'field' || !plan && !b.ok ? 0 : FIELD[plan && b.imp ? b.imp.lv : b.lv || 0].x), 0) * 10) / 10;
   function fieldLack(S, b) {   // 次の段に進めない理由。'' なら進める
-    const d = FIELD[(b.lv || 0) + 1]; if (!d) return 'これ以上はよくできない'; if (!b.ok || b.imp) return '工事中'; if (S.phase < d.ph) return `${['', '', '村', '市場町', '自治都市'][d.ph]}になるとできる`;
+    const d = LEVELS[b.k][(b.lv || 0) + 1]; if (!d) return 'これ以上はよくできない'; if (!b.ok || b.imp) return '工事中'; if (S.phase < d.ph) return `${['', '', '村', '市場町', '自治都市', '繁栄都市'][d.ph]}になるとできる`;
     if (d.needs.length && !d.needs.some(k => cnt(S, k, 1))) return `${d.needs.map(k => B[k].n).join('か')}が要る`;
     for (const [c, v, n] of [['logs', S.stock.logs, '丸太'], ['stone', S.stock.stone || 0, '石'], ['silver', S.money || 0, '銀貨']]) if (d[c] && v < d[c]) return `${n}が足りない（あと${Math.ceil(d[c] - v)}）`; return '';
   }
-  const fieldNext = (S, ok = () => true) => best(S.b.filter(b => b.k === 'field' && b.ok && !b.imp && !b.nu && FIELD[(b.lv || 0) + 1] && ok(b)), b => (b.lv || 0) * 1000 + Math.hypot(b.x - CAMP.x, b.y - CAMP.y));
-  function improve(S, id) { const b = id ? S.b.find(b => b.id === id) : fieldNext(S, b => !fieldLack(S, b)); if (!b || b.k !== 'field' || fieldLack(S, b)) return null; const d = FIELD[(b.lv || 0) + 1]; S.stock.logs -= d.logs || 0; if (d.stone) S.stock.stone -= d.stone; if (d.silver) S.money -= d.silver; b.imp = { lv: (b.lv || 0) + 1, prog: 0 }; return b; }
+  const nextUp = (S, k, ok = () => true) => best(S.b.filter(b => b.k === k && b.ok && !b.imp && !b.nu && LEVELS[k][(b.lv || 0) + 1] && ok(b)), b => (b.lv || 0) * 1000 + Math.hypot(b.x - CAMP.x, b.y - CAMP.y));
+  function improve(S, id, k = 'field') { const b = id ? S.b.find(b => b.id === id) : nextUp(S, k, b => !fieldLack(S, b)); if (!b || !LEVELS[b.k] || fieldLack(S, b)) return null; const d = LEVELS[b.k][(b.lv || 0) + 1]; S.stock.logs -= d.logs || 0; if (d.stone) S.stock.stone -= d.stone; if (d.silver) S.money -= d.silver; b.imp = { lv: (b.lv || 0) + 1, prog: 0 }; return b; }
   const cropYear = S => Math.floor((Math.floor(S.t) - 150) / YEAR);           // 9月1日で切り替わる
   const setCrop = (b, c, st) => { b.crop = c; b.st = st; b.prog = 0; b.got = 0; b.frac = 0; };
   function grow(S, b, f) { b.st = 'grow'; b.frac = f; b.sown = S.t; b.prog = 0; }
@@ -1015,7 +1033,7 @@ const Sim = (() => {
     const M = N + 4, K = (x, y) => (y + 2) * M + x + 2, A = new Uint8Array(M * M), inn = (x, y) => x > 0 && y > 0 && x < N - 1 && y < N - 1;   // 地図の端のマスは、壁の線のために空けておく
     const fill = (b, r) => { const d = B[b.k]; for (let y = b.y - r; y < b.y + d.h + r; y++) for (let x = b.x - r; x < b.x + d.w + r; x++) if (inn(x, y) || inside(x, y) && x >= b.x && y >= b.y && x < b.x + d.w && y < b.y + d.h) A[K(x, y)] = 1; };
     for (const b of S.b) if (west(b.x, b.y) && (isHome(b) ? Math.hypot(b.x - CAMP.x, b.y - CAMP.y) < (S.phase === 5 ? 24 : 15) : ['market', 'hall', 'church', 'minster', 'store', 'hosp', 'dom', 'kontor'].includes(b.k))) fill(b, 2);
-    for (let y = -4; y < 5; y++) for (let x = -4; x < 5; x++) A[K(CAMP.x + x, CAMP.y + y)] = 1;
+    if (!S.nocamp) for (let y = -4; y < 5; y++) for (let x = -4; x < 5; x++) A[K(CAMP.x + x, CAMP.y + y)] = 1;
     for (let pass = 0; pass < 60; pass++) {
       const out = new Uint8Array(M * M), q = [0]; out[0] = 1; while (q.length) { const c = q.pop(), x = c % M, y = Math.floor(c / M); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + a, v = y + b, j = v * M + u; if (u >= 0 && v >= 0 && u < M && v < M && !A[j] && !out[j]) { out[j] = 1; q.push(j); } } }
       const L = [], hit = new Set();
@@ -1061,7 +1079,7 @@ const Sim = (() => {
     // 飛ばした年月のあいだに、切り株の森がよみがえる
     // 市庁舎などの用地を先に取っておく。空き地がなければ、いちばん近い林を開く
     const plots = []; for (const k of ['hall', 'quarry', 'hosp']) { let s = suggest(S, k); const d = B[k];
-      if (!s) { let top = 1e9; for (let y = 1; y < N - 3; y++) for (let x = 1; x < N - 4; x++) { const l = Math.hypot(x + d.w / 2 - CAMP.x, y + d.h / 2 - CAMP.y); let ok = l < top; for (let b = 0; ok && b < d.h; b++) for (let a = 0; ok && a < d.w; a++) { const i = I(x + a, y + b); ok = inside(x + a, y + b) && west(x + a, y + b) && S.T[i] !== 1 && !S.occ[i] && !S.road[i] && S.bush[i] === undefined && !isCamp(x + a, y + b) && !(S.wall && S.wall[i]); } if (ok) { top = l; s = { x, y }; } } }
+      if (!s) { let top = 1e9; for (let y = 1; y < N - 3; y++) for (let x = 1; x < N - 4; x++) { const l = Math.hypot(x + d.w / 2 - CAMP.x, y + d.h / 2 - CAMP.y); let ok = l < top; for (let b = 0; ok && b < d.h; b++) for (let a = 0; ok && a < d.w; a++) { const i = I(x + a, y + b); ok = inside(x + a, y + b) && west(x + a, y + b) && S.T[i] !== 1 && !S.occ[i] && !S.road[i] && S.bush[i] === undefined && !isCamp(S, x + a, y + b) && !(S.wall && S.wall[i]); } if (ok) { top = l; s = { x, y }; } } }
       if (s) for (let b = 0; b < d.h; b++) for (let a = 0; a < d.w; a++) { const i = I(s.x + a, s.y + b); if (S.T[i] === 2 || S.T[i] === 4) { S.T[i] = 3; S.dirty = 1; } if (S.sap) delete S.sap[i]; delete S.mark[i]; S.occ[i] = -1; plots.push(i); } }
     if (k > 1) { let j = 0; for (let i = 0; i < N * N; i++) if ((S.T[i] === 3 || S.T[i] === 4) && !S.occ[i] && !S.road[i] && !(S.wall && S.wall[i]) && !(S.wp && S.wp[i]) && !S.b.some(b => Math.hypot(b.x + 1 - X(i), b.y + 1 - Y(i)) < 3.5) && ++j % 10 < Math.min(8, k + 2)) S.T[i] = 2; S.sap = {}; S.dirty = 1; woodState(S); }
     for (const i of plots) S.occ[i] = 0;
@@ -1261,7 +1279,7 @@ const Sim = (() => {
           if (did > 5) break; }
         if (did) break; continue; }
       if (r.k === 'timber') { S.T.map((T, i) => i).filter(i => S.T[i] === 2 && !S.mark[i] && reach(S, X(i), Y(i))).sort((a, b) => Math.hypot(X(a) - CAMP.x, Y(a) - CAMP.y) - Math.hypot(X(b) - CAMP.x, Y(b) - CAMP.y)).slice(0, 24).forEach(i => { S.mark[i] = 1; }); requests(S); break; }
-      if (r.act[0] === 'fup') { improve(S); break; }
+      if (r.act[0] === 'fup') { improve(S); break; } if (r.act[0] === 'sup') { improve(S, 0, 'store'); break; }
       if (r.act[0] === 'tool') { if (!put(r.act[1]) && D_(S).raid !== 1) continue; } else { const ks = r.k === 'fuel' ? ['split', 'wood'] : r.k === 'eat' ? ['fish', 'hunt', 'gather'] : ['gather', 'fish', 'hunt', 'split', 'wood']; if (free(S).length > keep) ks.some(k => jobAdd(S, k, 1)); }
       break; }
   }
@@ -1276,6 +1294,6 @@ const Sim = (() => {
       housed: S.h.filter(h => h.home).length, hh: S.h.length, well: S.b.some(b => b.k === 'well' && b.ok), store: S.b.some(b => b.k === 'store' && b.ok), foodDays: food(S) / (S.p.length * eat(S) || 1) };
   }
   use({});
-  return { FIELD, ROOM, SPOIL, larder, dishes, fieldPow, fieldNeed, fieldLack, improve, setKeep, KEEP, UPS, autoUp, forecast, FEE, get N() { return N; }, use, B, NAMES, CAMP, YEAR, COLD_START, RW, riverX, I, X, Y, reach, inside, isCamp, create, step, canPlace, place, remove, rangeInfo, workers, free, adult, hire, fire, jobAdd, month, date, season, cold, food, event, afford, choose, winter, log, suggest, requests, reqView, startVillage, goals, rent, auto, quick, cnt, SIDES, CROP, SOW, REAP, until, DIFF, diff: D_, sight, beauty, warOn, WALL, isHome, capOf, canUp, rebuild, startTown, RECIPE, GOODS, priceOf, visit, setTrade, setToll, covered, layOf, layCheck, layAdd, layDel, layGrid, layCost, layRun, canMove, neat, startProsper, DOM, workOf, domOf, domCost, domLack, domNext, inwall, vilCost, VIL_MAX, VIL_GRAIN, FEED, fieldNeed, addVil, ROADS, setPack, tripRisk, siegeN, first, startCity, planRing, unplan, ring, goodsOf, guardsOf, armed, hordeN, WAY, SEAT, lack, NEXT, STONE, led, bridgeAt, keepWhy, woodState, treesLeft };
+  return { FIELD, STORE, LEVELS, SPOIL, larder, dishes, fieldPow, fieldNeed, fieldLack, improve, setKeep, KEEP, UPS, autoUp, forecast, FEE, get N() { return N; }, use, B, NAMES, CAMP, YEAR, COLD_START, RW, riverX, I, X, Y, reach, inside, isCamp, campWhy, strike, pitches, create, step, canPlace, place, remove, rangeInfo, workers, free, adult, hire, fire, jobAdd, month, date, season, cold, food, event, afford, choose, winter, log, suggest, requests, reqView, startVillage, goals, rent, auto, quick, cnt, SIDES, CROP, SOW, REAP, until, DIFF, diff: D_, sight, beauty, warOn, WALL, isHome, capOf, canUp, rebuild, startTown, RECIPE, GOODS, priceOf, visit, setTrade, setToll, covered, layOf, layCheck, layAdd, layDel, layGrid, layCost, layRun, canMove, neat, startProsper, DOM, workOf, domOf, domCost, domLack, domNext, inwall, vilCost, VIL_MAX, VIL_GRAIN, FEED, fieldNeed, addVil, ROADS, setPack, tripRisk, siegeN, first, startCity, planRing, unplan, ring, goodsOf, guardsOf, armed, hordeN, WAY, SEAT, lack, NEXT, STONE, led, bridgeAt, keepWhy, woodState, treesLeft };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
