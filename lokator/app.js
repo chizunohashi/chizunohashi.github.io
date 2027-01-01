@@ -345,11 +345,12 @@ function toastUI() { const n = S.log[S.log.length - 1]; if (n && n.id > shown) {
 // ---- 窓 ----
 let mk = '';
 function modal() {
-  const saved = !started && load();
-  let k = !started ? 'start' : S.ev ? 'ev' + S.ev : S.over && !S.over.cont ? 'over' : ''; if (asking) k = 'ask'; if (growing) k = 'grow' + growing.t; if (k === 'start' || k === 'ask') k += df; if (k === mk && !(k.startsWith('ev'))) return; mk = k;
+  const acc = cl.st === 'ready' ? '<p class="sm">Claudeのアカウントにも記録するので、ブラウザを終了しても続きから遊べる。</p>' : '';
+  const sv = started ? [] : saves(), saved = sv.length > 0, seek = cl.st === 'wait' && !cl.slow && !saved;
+  let k = !started ? 'start' : S.ev ? 'ev' + S.ev : S.over && !S.over.cont ? 'over' : ''; if (asking) k = 'ask'; if (growing) k = 'grow' + growing.t; if (k === 'start' || k === 'ask') k += df + cl.st + cl.slow; if (k === mk && !(k.startsWith('ev'))) return; mk = k;
   $('#modal').className = k.startsWith('start') ? 'start' : ''; $('#side').hidden = k.startsWith('start'); let h = '';
   if (growing) h = `<div class="card"><h2>${growing.city ? '町' : '村'}を育てている</h2><p>森をひらき、畑を耕し、教会を建てている。</p>${meter('進み具合', growing.t, 100, growing.t + '%')}</div>`;
-  else if (k.startsWith('start')) h = `<div class="card"><h1>ロカトール</h1><p class="lead">1225年の春、シロンスク。<br>最初の冬を、何人で越せるか。</p><p>あなたは公から森の開拓を任された請負人。13家族と共に、村をひらく。</p><ul><li><b>切り開く</b>　森を伐り、丸太を得て小屋を建てる</li><li><b>たくわえる</b>　木の実、魚、鹿、そして薪</li><li><b>住まわせる</b>　11月の寒さまでに一家に一軒</li></ul>${dfPick()}${saved ? btn('resume', '続きから', 'class="go"') + btn('restart', '新しい土地で始める') : btn('new', '開拓を始める', 'class="go"')}<p class="mid">途中の段階から始める</p><div class="df">${btn(saved ? 'askvil' : 'vil', '村')}${btn(saved ? 'askmart' : 'mart', '市場町')}${btn(saved ? 'askcity' : 'city', '自治都市')}${btn(saved ? 'askprosper' : 'prosper', '繁栄都市')}</div><small>試作版。「開拓地」「村」「市場町」「自治都市」「繁栄都市」の5段階。1年はおよそ12分（1倍速）。進み具合はこのブラウザに保存される。</small><a href="../index.html" style="display:inline-block;padding:12px 0;color:inherit">「地図の端」のトップへ戻る</a></div>`;
+  else if (k.startsWith('start')) h = `<div class="card"><h1>ロカトール</h1><p class="lead">1225年の春、シロンスク。<br>最初の冬を、何人で越せるか。</p><p>あなたは公から森の開拓を任された請負人。13家族と共に、村をひらく。</p><ul><li><b>切り開く</b>　森を伐り、丸太を得て小屋を建てる</li><li><b>たくわえる</b>　木の実、魚、鹿、そして薪</li><li><b>住まわせる</b>　11月の寒さまでに一家に一軒</li></ul>${dfPick()}${saved ? btn('resume', `続きから（${when(sv[0].s)}）`, 'class="go"') + acc + (sv[1] ? btn('resume:1', `もうひとつの記録から（${when(sv[1].s)}）`) : '') + btn('restart', '新しい土地で始める') + (sv[1] ? '<p class="sm">記録は2つある。片方を選ぶと、もう片方は上書きされて消える。</p>' : '') : btn('new', seek ? '前の記録を探している' : '開拓を始める', seek ? 'disabled' : 'class="go"')}${saved ? '' : acc}<p class="mid">途中の段階から始める</p><div class="df">${btn(saved ? 'askvil' : 'vil', '村', seek ? 'disabled' : '')}${btn(saved ? 'askmart' : 'mart', '市場町', seek ? 'disabled' : '')}${btn(saved ? 'askcity' : 'city', '自治都市', seek ? 'disabled' : '')}${btn(saved ? 'askprosper' : 'prosper', '繁栄都市', seek ? 'disabled' : '')}</div><small>試作版。「開拓地」「村」「市場町」「自治都市」「繁栄都市」の5段階。1年はおよそ12分（1倍速）。進み具合はこのブラウザに保存される。</small><a href="../index.html" style="display:inline-block;padding:12px 0;color:inherit">「地図の端」のトップへ戻る</a></div>`;
   else if (S.ev && !k.startsWith('ask')) { const e = Sim.event(S); h = `<div class="card" role="dialog" aria-label="${e.title}"><h2>${e.title}</h2><p>${e.text}</p>${(e.who || []).map(([n, s]) => `<blockquote>「${s}」<cite>${n}</cite></blockquote>`).join('')}${e.opts.map((o, i) => `<button class="opt" data-a="ev:${i}" ${Sim.afford(S, o) ? '' : 'disabled'}>${o.s}<small>${o.eff}${Sim.afford(S, o) ? '' : `（${o.ok && !o.ok(S) ? o.no : '足りない'}）`}</small></button>`).join('')}</div>`; }
   else if (k === 'over') { const c = Object.entries(S.stat.causes).map(([a, n]) => `${a} ${n}人`).join('、'), win = S.over.win; if (S.over.stage || S.over.duke) { h = `<div class="card" role="dialog" aria-label="結果"><h2>${win ? { 2: '市の特権を得た', 3: '都市法を授かった', 4: '都市の印章を得た', 5: '大聖堂が献堂された' }[S.over.stage] : '任を解かれた'}</h2><p>${win ? S.over.stage === 4 ? `石の壁と鐘の塔が、かつて天幕の並んだ川辺に影を落とす。${{ fight: '騎馬の軍勢にも、門は最後まで開かなかった。', burnt: '門は破られ、家も焼けた。それでも町は消えなかった。', pay: '銀と麦で買った平和を、恥じる者も誇る者もいる。', hide: '焼け跡から建て直した町を、人々は二度目の故郷と呼ぶ。' }[S.mg && S.mg.how] || ''}` : S.over.stage === 5 ? `1225年の春、五十人が天幕で眠った川辺に、いま${S.p.length}人が暮らしている。${first5()}物語はここで一区切り。町は、このまま続けられる。` : S.over.stage === 3 ? '市庁舎の鐘はまだないけれど、裁きも税も、これからは町の者が決める。天幕の夜を覚えている者たちが、広場で静かに杯を上げた。' : '広場に市の旗が立った。森の天幕から始まった開拓地は、いま近隣の誰もが名を知る村になった。' : '地代は納められず、公の信用は尽きた。新しい請負人が、あなたの村へ向かっている。'}</p><div class="big"><div><b>${S.p.length}</b>暮らす人</div><div><b>${R(S.t / 360) + 1 + (S.yo || 0)}</b>年目</div><div><b>${S.stat.dead}</b>亡くなった人</div><div><b>${S.stat.req || 0}</b>かなえた要望</div></div>${win ? S.over.stage === 5 ? btn('cont', '都市を続ける', 'class="go"') : S.over.stage === 4 ? btn('prosper2', '繁栄都市へ進む', 'class="go"') : S.over.stage === 3 ? btn('city2', '自治都市へ進む', 'class="go"') : btn('town', '市場町へ進む', 'class="go"') : ''}${btn('new', '新しい土地で始める', win ? '' : 'class="go"')}</div>`; } else
     h = `<div class="card" role="dialog" aria-label="結果"><h2>${win ? S.stat.dead ? '雪がとけた' : '全員で春を迎えた' : '開拓地は森に還った'}</h2><p>${win ? S.stat.dead === 0 ? '一人も欠けずに冬を越えた。公のもとにも、この村の名が届くだろう。' : S.stat.dead < 6 ? '失った者を弔い、残った者は畑の支度を始める。' : '多くを失った。それでも生き延びた者たちが、村を続けていく。' : '働き手がいなくなり、開拓は終わった。'}</p><div class="big"><div><b>${S.p.length}</b>生きている人</div><div><b>${S.stat.dead}</b>亡くなった人</div><div><b>${S.stat.born}</b>生まれた子</div><div><b>${S.stat.req || 0}</b>かなえた要望</div></div><p>難易度：${Sim.diff(S).n}</p>${c ? `<p>死因：${c}</p>` : ''}${win ? btn(S.phase ? 'cont' : 'village', '村づくりへ進む', 'class="go"') : ''}${btn('new', '新しい土地で始める', win ? '' : 'class="go"')}</div>`; }
@@ -370,8 +371,34 @@ function grow(goal = 0) {   // 0 市場町、1 自治都市、2 繁栄都市
     modal(); setTimeout(run, 0); }; run(); }
 
 // ---- 保存 ----
-function save() { if (!started) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } }
+// ブラウザの中（localStorage）に残す。Claude の中で開いたときは、埋め込みページの記録をブラウザが消してしまうことがあるので、
+// 本人だけが読める Claude 側の置き場（db）にも残す。cl.st: none 使えない, wait 前の記録を探している, ready 書ける, held 別の記録があるので触らない, fail 書けない
+const AT = 'lokator-at', cl = { st: window.claude?.use ? 'wait' : 'none', slow: 0, doc: null, s: null, at: 0, put: 0, busy: 0, due: 0 }; let warned = 0;
+function save(now) { if (!started) return; const at = Date.now(); let ok = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(AT, at); } catch { ok = 0; }
+  if (!ok && !warned && (cl.st === 'none' || cl.st === 'fail')) { warned = 1; toast('このブラウザでは進み具合を残せない。シークレットモードか、空き容量の不足かもしれない。', 'warn'); } push(now === true); }
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch { return null; } }
+// 続きから選べる記録。新しい順。同じ町なら新しいほうだけ
+function saves() { const l = load(); let at = 0; try { at = +localStorage.getItem(AT) || 0; } catch { } const a = [l && { s: l, at }, cl.s && { s: cl.s, at: cl.at }].filter(Boolean).sort((a, b) => b.at - a.at); return a.length > 1 && a[0].s.seed === a[1].s.seed ? [a[0]] : a; }
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const pack = async s => window.CompressionStream ? { z: b64(new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())) } : { j: s };
+const unpack = async d => d.j || await new Response(new Blob([Uint8Array.from(atob(d.z), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+// 30秒に1度まで。画面を離れるときはすぐ書く
+async function push(now) {
+  if (cl.st !== 'ready') return; const left = cl.put + 30000 - Date.now(); if (cl.busy && now) { cl.again = 1; return; } if (cl.busy || !now && left > 0) { if (!cl.due) cl.due = setTimeout(() => { cl.due = 0; push(); }, Math.max(1000, left)); return; }
+  const j = JSON.stringify(S); if (j === cl.last) return; cl.busy = 1; cl.put = Date.now(); try { await cl.doc.set({ at: Date.now(), ...await pack(j) }); cl.last = j; } catch (e) { if (e && e.code !== 'unavailable' && e.code !== 'resource_exhausted') { cl.st = 'fail'; toast('Claude側に進み具合を残せなかった。このブラウザの中にだけ残る。', 'warn'); } } cl.busy = 0; if (cl.again) { cl.again = 0; push(true); }   // 書いている間に画面を離れたら、続けて書く
+}
+async function cloud() {
+  if (cl.st !== 'wait') return; setTimeout(() => { cl.slow = 1; }, 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), id = db && user && await user.id(); if (!id) { cl.st = 'none'; return; }
+    cl.doc = db.doc(`data/users/${id}/save`); let q; for (let i = 0; ; i++) try { q = await cl.doc.get(); if (!q.metadata || !q.metadata.fromCache || i > 3) break; await new Promise(r => setTimeout(r, 1500)); } catch (e) { if (i > 3 || e.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 1500)); }
+    if (!q.exists && q.metadata && q.metadata.fromCache) { cl.st = 'fail'; return; }   // まだ分からないうちは、上書きしない
+    if (q.exists) { const d = q.data(), s = JSON.parse(await unpack(d)); if (s && s.v === 1) { cl.s = s; cl.at = d.at || 0; } }
+    if ((started || growing) && cl.s && (growing || cl.s.seed !== S.seed)) { cl.st = 'held'; cl.tell = 1; } else { cl.st = 'ready'; if (started) push(); }
+  } catch { cl.st = 'fail'; }
+}
+function tellHeld() { cl.tell = 0; toast('前に遊んだ別の町の記録が見つかった。ページを開き直すと、どちらを続けるか選べる。', 'warn'); }
+const when = s => { const d = Sim.date(s); return `${d.y}年${d.m}月、${s.p.length}人`; };
 function begin(s) { S = s; laying = false; if (S.over && S.over.cont && !S.phase && S.over.win) Sim.startVillage(S); else if (S.over && S.over.cont && S.phase === 2 && S.over.stage === 2) Sim.startTown(S); else if (S.over && S.over.cont && S.phase === 3 && S.over.stage === 3) Sim.startCity(S); else if (S.over && S.over.cont && S.phase === 4 && S.over.stage === 4) Sim.startProsper(S); bar(); Sim.requests(S); started = true; asking = false; sel = null; setTool(null); shown = Math.max(0, S.ids - 1); toasts = []; gkey = ''; speed = S.t < .1 || S.ev ? 0 : 1; if (S.t < .1) toast('住人の要望が届いている。まず木こり小屋を建てよう。', 'warn'); center(CAMP.x + 1, CAMP.y + 1, innerWidth < 700 ? .85 : 1.15); save(); }
 
 // ---- 操作 ----
@@ -438,7 +465,7 @@ const ACT = {
   who: id => { const p = S.p.find(p => p.id === +id); if (!p) return; setTool(null); sel = { p: p.id }; if (innerWidth <= 700) tab = null; center(p.x, p.y); },
   df: k => { df = k; }, redf: k => { S.df = k; if (!Sim.warOn(S)) { S.raid = S.raidAt = null; if (!avail(tool)) setTool(null); if (cat === '守り') cat = '仕事場'; } bar(); save(); }, cat: k => { cat = k; bar(); },
   foe: () => { const u = S.raid && S.raid.u[0]; if (u) center(u.x, u.y); if (innerWidth <= 700) tab = null; }, hireguard: () => { if (!Sim.jobAdd(S, 'guard', 1)) { if (S.b.filter(b => b.k === 'guard').every(b => Sim.workers(S, b.id).length >= B.guard.max)) setTool('guard'); else toast('いま回せる人がいない', 'warn'); } },
-  new: () => { begin(Sim.create(undefined, df)); if (!seen.start) { toasts = []; guideGo('start'); } }, resume: () => begin(load()), restart: () => { asking = 'new'; }, askvil: () => { asking = 'vil'; }, askmart: () => { asking = 'mart'; }, mart: () => grow(), city: () => grow(1), askcity: () => { asking = 'city'; },
+  new: () => { begin(Sim.create(undefined, df)); if (!seen.start) { toasts = []; guideGo('start'); } }, resume: i => begin(saves()[+i || 0].s), restart: () => { asking = 'new'; }, askvil: () => { asking = 'vil'; }, askmart: () => { asking = 'mart'; }, mart: () => grow(), city: () => grow(1), askcity: () => { asking = 'city'; },
   ring: () => { const n = Sim.planRing(S); toast(n ? `石壁の線を${n}マス引いた。石${n}個が要る。` : '町はもう壁に囲まれている。', n ? '' : 'good'); if (n) center(CAMP.x + 1, CAMP.y + 1, innerWidth > 700 ? .62 : .42); }, unring: () => Sim.unplan(S),
   vill: () => { if (Sim.addVil(S)) save(); else toast('銀貨が足りない', 'warn'); }, dom: () => { const w = Sim.domLack(S); if (w) return toast(w, 'warn'); const b = Sim.domOf(S); Sim.domNext(S); center(b.x + 3, b.y + 1); save(); }, pack: (k, g) => Sim.setPack(S, k, +g),
   prosper: () => grow(2), askprosper: () => { asking = 'prosper'; }, prosper2: () => { Sim.startProsper(S); bar(); speed = 1; tab = innerWidth > 700 ? 'req' : null; gkey = ''; save(); },
@@ -500,7 +527,7 @@ document.addEventListener('focusin', e => { if (e.target.dataset.keep) e.target.
 document.addEventListener('change', e => { const k = e.target.dataset.keep; if (k) { if (e.target.value.trim() !== '') Sim.setKeep(S, k, +e.target.value); else e.target.value = S.trade[k].keep; save(); } });
 addEventListener('keydown', e => { if (e.target.matches && e.target.matches('input')) { if (e.key === 'Enter') e.target.blur(); return; } if (!started || mk) return; const k = e.key; if (k === 'Escape') { if (laying && !tool) unlay(); else setTool(null); sel = null; } else if (k === ' ' && !e.target.closest('button') && !laying) { speed = speed ? 0 : last; e.preventDefault(); } else if ('124'.includes(k)) ACT.speed(k); else if (k === '+' || k === ';') { cam.z *= 1.15; clampCam(); } else if (k === '-') { cam.z /= 1.15; clampCam(); } else keys[k.toLowerCase()] = 1; });
 addEventListener('keyup', e => { delete keys[e.key.toLowerCase()]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
-addEventListener('resize', resize); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('resize', resize); addEventListener('pagehide', () => save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
 
 // 配置図まわりの絵
 function layIcon(g, k) {
@@ -531,7 +558,7 @@ function frame(now) {
   if (layHold && drag && drag.k && drag.e) { const { clientX: x, clientY: y } = drag.e, w = 420 * dt / cam.z, a = x < 44 ? -1 : x > innerWidth - 44 ? 1 : 0, b = y < 110 ? -1 : y > innerHeight - 130 ? 1 : 0; if (a || b) { cam.x += a * w; cam.y += b * w; clampCam(); layMove(drag.e); } }   // 端まで運ぶと地図が動く
   if (started && speed && !mk && !(drag && drag.k)) { if (S.raid && rout !== S.raid.t) { rout = S.raid.t; speed = 1; ui(); } let a = dt * speed * PACE; while (a > 0) { Sim.step(S, Math.min(a, .1)); a -= .1; } }
   if (!growing) draw(now / 1000);
-  if (now - ut > 200) { ut = now; ui(); if (started) toastUI(); if (started) Snd.tick(S, cam, mk || drag && drag.k ? 0 : speed); { const q = $('#sndp .now span'), s = Mus.title ? `「${Mus.title}」` : '静かな間'; if (q && q.textContent !== s) q.textContent = s; } modal(); const m = Math.floor(S.t / 10); if (started && m !== sm) { sm = m; save(); } }
+  if (now - ut > 200) { ut = now; ui(); if (started && cl.tell) tellHeld(); if (started) toastUI(); if (started) Snd.tick(S, cam, mk || drag && drag.k ? 0 : speed); { const q = $('#sndp .now span'), s = Mus.title ? `「${Mus.title}」` : '静かな間'; if (q && q.textContent !== s) q.textContent = s; } modal(); const m = Math.floor(S.t / 10); if (started && m !== sm) { sm = m; save(); } }
 }
 function boot(d) {
   sndUI();
@@ -539,6 +566,7 @@ function boot(d) {
   else { S = Sim.create(7); S.t = 40; center(CAMP.x - (innerWidth > 700 ? 5 : 0), CAMP.y + (innerWidth > 700 ? 5 : 0), 1.1); }
   if (!started) bar(); ui(); modal(); requestAnimationFrame(frame);
 }
+cloud(); if (navigator.storage?.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => { });   // 空き容量が減っても消さないよう頼む（Firefox は確認の窓が出るので頼まない）
 const hot = window.claude?.hot; hot?.snapshot?.(() => started ? { s: S, cam } : {});
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
 window.__game = { get S() { return S; }, get lay() { return { laying, speed, tool, undo: undo.length }; }, set speed(v) { speed = v; }, cam, redraw() { gkey = scG = ''; ts.m.clear(); } };
